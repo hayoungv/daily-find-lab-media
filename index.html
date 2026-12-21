@@ -185,11 +185,6 @@ button{font-family:inherit;}
   outline:3px solid var(--primary-soft);outline-offset:2px;
 }
 
-/* ── 결과 요약 ─────────────────────────── */
-.result-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:14px 4px 10px;}
-.result-summary{margin:0;font-size:13px;font-weight:700;color:var(--primary-soft);}
-.result-order{margin:0;font-size:11.5px;color:var(--muted);font-weight:700;white-space:nowrap;}
-
 /* ── 카드 목록 ─────────────────────────── */
 .link-list{display:flex;flex-direction:column;gap:14px;}
 .link-list[hidden]{display:none;}
@@ -324,12 +319,7 @@ mark{
     <div id="categoryChips" class="chips" role="group" aria-label="카테고리 필터"></div>
   </div>
 
-  <div class="result-row">
-    <p id="resultSummary" class="result-summary" aria-live="polite">발견을 불러오는 중…</p>
-    <p class="result-order">최신 발견이 위에</p>
-  </div>
-
-  <p id="loading" class="loading">발견을 불러오는 중이에요…</p>
+  <p id="loading" class="loading" role="status">발견을 불러오는 중이에요…</p>
 
   <main id="linkList" class="link-list" aria-label="발견 링크 목록"></main>
 
@@ -376,7 +366,6 @@ mark{
     input: document.getElementById('searchInput'),
     clearBtn: document.getElementById('clearBtn'),
     chips: document.getElementById('categoryChips'),
-    summary: document.getElementById('resultSummary'),
     loading: document.getElementById('loading'),
     list: document.getElementById('linkList'),
     empty: document.getElementById('emptyState'),
@@ -459,6 +448,19 @@ mark{
   function haystack(item) {
     var parts = [item.id, item.title, item.subtitle, item.category, item.date].concat(item.keywords);
     return parts.map(normalize).join('|');
+  }
+
+  // 콘텐츠 번호(CNT-0001)는 내부 ID라 태그로 노출하지 않는다 (검색 대상에는 그대로 남음)
+  function isInternalIdTag(keyword, item) {
+    var n = normalize(keyword);
+    if (!n) return false;
+    if (/^cnt\d+$/.test(n)) return true;
+    var idNorm = normalize(item.id);
+    return !!idNorm && n === idNorm;
+  }
+
+  function visibleKeywords(item) {
+    return item.keywords.filter(function (k) { return !isInternalIdTag(k, item); });
   }
 
   function categories() {
@@ -564,11 +566,12 @@ mark{
       body.appendChild(sub);
     }
 
-    if (item.keywords.length) {
+    var keywords = visibleKeywords(item);
+    if (keywords.length) {
       var tags = document.createElement('div');
       tags.className = 'tags';
       tags.setAttribute('aria-label', '키워드');
-      item.keywords.forEach(function (keyword) {
+      keywords.forEach(function (keyword) {
         var tag = document.createElement('span');
         tag.className = 'tag';
         tag.appendChild(highlightText('#' + keyword, tokens));
@@ -608,11 +611,6 @@ mark{
       els.list.appendChild(buildCard(item, tokens, index));
     });
 
-    var active = state.category !== ALL || tokens.length > 0;
-    els.summary.textContent = active
-      ? '찾은 발견 ' + filtered.length + '개'
-      : '전체 발견 ' + filtered.length + '개';
-
     if (filtered.length === 0) {
       var trimmed = state.query.trim();
       els.emptyTitle.textContent = trimmed ? '‘' + trimmed + '’에 맞는 발견이 없어요' : '아직 등록된 발견이 없어요';
@@ -632,13 +630,11 @@ mark{
     els.list.hidden = true;
     els.empty.hidden = true;
     els.loadError.hidden = false;
-    els.summary.textContent = '목록을 불러오지 못했어요';
   }
 
   function loadLinks() {
     els.loadError.hidden = true;
     els.loading.hidden = false;
-    els.summary.textContent = '발견을 불러오는 중…';
     fetch('links.json?ts=' + Date.now(), { cache: 'no-store' })
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);

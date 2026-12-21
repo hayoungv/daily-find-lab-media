@@ -11,21 +11,25 @@
     --title "싱크대 배수구 거름망 일회용 500매" \\
     --subtitle "매일 갈아 끼우는 미세 거름망" \\
     --category "주방 소도구" \\
-    --keywords "거름망, 싱크대, 배수구, 일회용, CNT-0002" \\
+    --keywords "거름망, 싱크대, 배수구, 일회용" \\
     --url "https://link.coupang.com/a/...." \\
-    --thumbnail posts/CNT-0002/01_cover.png \\
+    --thumbnail assets/products/CNT-0002.png \\
     --date 2026-12-23 \\
     --push
 
 - --date 를 빼면 오늘 날짜(KST)로 채운다.
-- --keywords 는 쉼표(,)로 구분하며, 콘텐츠 번호(id)가 빠져 있으면 자동으로 끝에 붙인다.
-- --thumbnail 은 저장소 루트 기준 상대경로. 파일이 없으면 경고만 하고 추가를 계속한다.
+- --keywords 는 쉼표(,)로 구분한다. 콘텐츠 번호(id)는 검색에 자동으로 쓰이므로 넣지 않아도 되고, 넣어도 저장하지 않는다.
+- --thumbnail 은 링크 허브 카드에 보일 **상품 대표 사진** 경로(저장소 루트 기준 상대경로, 예: assets/products/CNT-0002.png 또는 .jpg).
+  카드뉴스 표지(posts/CNT-XXXX/01_cover.png)가 아니라 상품 사진을 쓴다.
+  생략하면 assets/products/<id>.png (없으면 .jpg 순으로 찾고, 그것도 없으면 .png 경로로 채운다).
+  파일이 없으면 경고만 하고 추가를 계속한다.
 - Python 3 표준 라이브러리만 사용한다.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -33,6 +37,8 @@ from pathlib import Path
 
 KST = timezone(timedelta(hours=9))
 DEFAULT_ROOT = Path(__file__).resolve().parent.parent
+INTERNAL_ID_RE = re.compile(r"^CNT[-_ ]?\d+$", re.IGNORECASE)
+THUMB_EXTS = (".png", ".jpg", ".jpeg", ".webp")
 
 
 def now_kst() -> datetime:
@@ -49,9 +55,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--title", required=True, help="상품명 (카드 제목)")
     p.add_argument("--subtitle", default="", help="한 줄 설명 문구")
     p.add_argument("--category", required=True, help="카테고리 (예: 생활 꿀팁, 주방 소도구)")
-    p.add_argument("--keywords", default="", help="쉼표로 구분한 검색 키워드")
+    p.add_argument("--keywords", default="", help="쉼표로 구분한 검색 키워드 (콘텐츠 번호 id는 넣지 않는다)")
     p.add_argument("--url", required=True, help="쿠팡 파트너스 간편링크 (https://link.coupang.com/...)")
-    p.add_argument("--thumbnail", default="", help="저장소 기준 상대경로 (예: posts/CNT-0002/01_cover.png)")
+    p.add_argument("--thumbnail", default="", help="상품 대표 사진 경로 (기본: assets/products/<id>.png 또는 .jpg)")
     p.add_argument("--date", default=None, help="YYYY-MM-DD (기본: 오늘, KST)")
     p.add_argument("--root", default=str(DEFAULT_ROOT), help="저장소 루트 (기본: 이 스크립트의 상위 폴더)")
     p.add_argument("--push", action="store_true", help="변경 시 git add/commit/push origin main 실행")
@@ -63,18 +69,31 @@ def clean(value: str) -> str:
     return " ".join(str(value or "").split())
 
 
-def split_keywords(raw: str, item_id: str) -> list[str]:
+def split_keywords(raw: str, item_id: str) -> tuple[list[str], list[str]]:
     parts = [clean(k) for k in str(raw or "").split(",")]
     keywords: list[str] = []
+    dropped: list[str] = []
     for k in parts:
-        if k and k not in keywords:
+        if not k:
+            continue
+        if INTERNAL_ID_RE.match(k) or (item_id and k.lower() == item_id.lower()):
+            dropped.append(k)
+            continue
+        if k not in keywords:
             keywords.append(k)
-    if item_id and item_id.lower() not in [k.lower() for k in keywords]:
-        keywords.append(item_id)
-    return keywords
+    return keywords, dropped
 
 
-def build_entry(args: argparse.Namespace) -> dict:
+def default_thumbnail(root: Path, item_id: str) -> str:
+    """상품 대표 사진의 기본 경로: assets/products/<id>.png (없으면 .jpg 등 순)."""
+    for ext in THUMB_EXTS:
+        rel = f"assets/products/{item_id}{ext}"
+        if (root / rel).is_file():
+            return rel
+    return f"assets/products/{item_id}.png"
+
+
+def build_entry(args: argparse.Namespace, root: Path) -> dict:
     item_id = clean(args.id)
     title = clean(args.title)
     subtitle = clean(args.subtitle)
@@ -82,6 +101,8 @@ def build_entry(args: argparse.Namespace) -> dict:
     url = clean(args.url)
     thumbnail = clean(args.thumbnail).lstrip("./")
     date = clean(args.date) if args.date else now_kst().strftime("%Y-%m-%d")
+    if not thumbnail:
+        thumbnail = default_thumbnail(root, item_id.upper())
 
     if not item_id:
         sys.exit("오류: --id 가 비어 있습니다.")
@@ -100,12 +121,26 @@ def build_entry(args: argparse.Namespace) -> dict:
     except ValueError:
         sys.exit(f"오류: --date 는 YYYY-MM-DD 형식이어야 합니다: {date!r}")
 
+    keywords, dropped_keywords = split_keywords(args.keywords, item_id)
+    if dropped_keywords:
+        print(
+            "안내: 콘텐츠 번호는 태그로 노출하지 않으므로 keywords에서 뺐습니다 (검색은 id로 계속 됨): "
+            + ", ".join(dropped_keywords),
+            file=sys.stderr,
+        )
+    if thumbnail.startswith("posts/"):
+        print(
+            f"주의: {thumbnail} 는 카드뉴스 이미지입니다. 링크 허브 썸네일에는 상품 대표 사진"
+            f"(assets/products/{item_id.upper()}.png 또는 .jpg)을 넣어 주세요.",
+            file=sys.stderr,
+        )
+
     return {
         "id": item_id,
         "title": title,
         "subtitle": subtitle,
         "category": category,
-        "keywords": split_keywords(args.keywords, item_id),
+        "keywords": keywords,
         "url": url,
         "thumbnail": thumbnail,
         "date": date,
@@ -134,7 +169,11 @@ def run_git(root: Path, *git_args: str) -> subprocess.CompletedProcess:
 
 
 def git_push(root: Path, entry: dict) -> None:
-    add = run_git(root, "add", "links.json")
+    paths = ["links.json"]
+    thumb = entry.get("thumbnail") or ""
+    if thumb and (root / thumb).is_file() and not thumb.startswith("../"):
+        paths.append(thumb)
+    add = run_git(root, "add", *paths)
     if add.returncode != 0:
         sys.exit(f"git add 실패: {add.stderr.strip()}")
 
@@ -159,12 +198,12 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(args.root).resolve()
     links_path = root / "links.json"
 
-    entry = build_entry(args)
+    entry = build_entry(args, root)
 
     if entry["thumbnail"] and not (root / entry["thumbnail"]).is_file():
         print(
-            f"주의: 썸네일 파일이 저장소에 없습니다: {entry['thumbnail']} "
-            "(페이지에는 로고 대체 이미지가 보입니다)",
+            f"주의: 상품 사진이 저장소에 없습니다: {entry['thumbnail']} "
+            "(assets/products/<id>.png 로 복사해 두면 카드에 상품 사진이 보입니다. 지금은 🔎 대체 아이콘이 보임)",
             file=sys.stderr,
         )
 

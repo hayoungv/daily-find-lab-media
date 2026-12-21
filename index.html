@@ -512,6 +512,7 @@ mark{
 
     var thumbWrap = document.createElement('div');
     thumbWrap.className = 'thumb-wrap';
+    thumbWrap.setAttribute('aria-hidden', 'true');
     if (item.thumbnail) {
       var img = document.createElement('img');
       img.className = 'thumb';

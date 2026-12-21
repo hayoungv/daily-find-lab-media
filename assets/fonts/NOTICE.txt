@@ -1,0 +1,7 @@
+NanumSquareRound (나눔스퀘어라운드) Regular / Bold / ExtraBold
+Copyright (c) 2017 NAVER Corporation. All rights reserved.
+Font designed by Sandoll Communications Inc.
+
+License: SIL Open Font License 1.1 (OFL-1.1) — 상업적 사용·재배포 가능
+https://opensource.org/license/ofl-1-1
+https://hangeul.naver.com/font

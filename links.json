@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "description": "일상발견연구소(@daily_find.lab) 링크 모음 페이지(index.html)가 읽는 링크 목록. 새 발견은 items 맨 앞(최신)에 추가하고 main에 push하면 페이지에 자동 반영된다. 추가는 scripts/add_link.py 를 사용한다.",
+  "updated_at": "2026-12-21T12:38:00+09:00",
+  "fields": {
+    "id": "콘텐츠 번호 (CNT-0001 형식). 검색·중복 방지 키",
+    "title": "상품명 (카드 제목)",
+    "subtitle": "한 줄 설명 문구",
+    "category": "카테고리 (페이지의 카테고리 칩이 이 값에서 자동 생성됨)",
+    "keywords": "검색용 키워드 배열 (콘텐츠 번호 포함 권장)",
+    "url": "쿠팡 파트너스 간편링크 (https://link.coupang.com/...)",
+    "thumbnail": "저장소 루트 기준 상대경로 (예: posts/CNT-0001/01_cover.png)",
+    "date": "YYYY-MM-DD 표시용 날짜"
+  },
+  "items": [
+    {
+      "id": "CNT-0001",
+      "title": "바로문풍지 사계절 우레탄 문풍지 9mm x 18mm x 3m (3개입)",
+      "subtitle": "현관문 찬바람·'쾅' 소리 잡는 사계절 문풍지",
+      "category": "생활 꿀팁",
+      "keywords": [
+        "문풍지",
+        "현관문",
+        "찬바람",
+        "방풍",
+        "소음",
+        "CNT-0001"
+      ],
+      "url": "https://link.coupang.com/a/jEzOCq0BMa",
+      "thumbnail": "posts/CNT-0001/01_cover.png",
+      "date": "2026-12-21"
+    }
+  ]
+}
